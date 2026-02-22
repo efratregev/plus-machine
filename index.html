@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PLUS — Addition Machine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0a0907;
+      --case:        #1a1812;
+      --case-hi:     #242118;
+      --case-edge:   #302d22;
+      --display-bg:  #060c04;
+      --amber:       #ffaa00;
+      --amber-dim:   #2e1e00;
+      --amber-glow:  rgba(255,170,0,0.22);
+      --btn:         #222018;
+      --btn-hi:      #2e2b1e;
+      --btn-press:   #141310;
+      --btn-edge:    #343128;
+      --btn-text:    #aaa090;
+      --plus:        #c85000;
+      --plus-hi:     #e06000;
+      --plus-edge:   #7a2f00;
+      --eq:          #ff8800;
+      --eq-hi:       #ffaa22;
+      --eq-edge:     #994400;
+      --fn-red:      #ff4c3a;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: 'Rajdhani', sans-serif;
+    }
+
+    /* Subtle noise texture on body */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Calculator shell ─── */
+    .calc {
+      position: relative;
+      z-index: 1;
+      width: min(100vw, 400px);
+      background: var(--case);
+      border-radius: 20px;
+      padding: 18px 18px 22px;
+      border: 1px solid var(--case-edge);
+      box-shadow:
+        0 0 0 1px var(--bg),
+        0 8px 32px rgba(0,0,0,0.85),
+        0 2px 0 var(--case-hi) inset,
+        0 -2px 0 rgba(0,0,0,0.4) inset;
+    }
+
+    /* Corner screws */
+    .screw {
+      position: absolute;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3a3626, #1a1812);
+      border: 1px solid #2e2b1e;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+    }
+    .screw::after {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(255,255,255,0.05), transparent);
+    }
+    .screw-tl { top: 12px; left: 12px; }
+    .screw-tr { top: 12px; right: 12px; }
+    .screw-bl { bottom: 12px; left: 12px; }
+    .screw-br { bottom: 12px; right: 12px; }
+
+    /* ─── Brand strip ─── */
+    .brand {
+      text-align: center;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .brand-name {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #38352a;
+    }
+    .brand-plus {
+      color: var(--plus);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      text-shadow: 0 0 8px rgba(200, 80, 0, 0.5);
+    }
+    .brand-model {
+      font-size: 9px;
+      letter-spacing: 0.25em;
+      color: #28261e;
+      text-transform: uppercase;
+    }
+
+    /* ─── Display ─── */
+    .display-shell {
+      background: var(--display-bg);
+      border-radius: 10px;
+      padding: 14px 18px 12px;
+      margin-bottom: 16px;
+      border: 1px solid #0c140a;
+      box-shadow:
+        inset 0 3px 10px rgba(0,0,0,0.95),
+        inset 0 0 0 1px rgba(0,0,0,0.5),
+        0 1px 0 rgba(255,255,255,0.03);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* CRT scanline overlay */
+    .display-shell::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(0,0,0,0.12) 3px,
+        rgba(0,0,0,0.12) 4px
+      );
+      pointer-events: none;
+      border-radius: 10px;
+    }
+
+    .display-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .display-label {
+      font-size: 8px;
+      letter-spacing: 0.25em;
+      color: var(--amber-dim);
+      text-transform: uppercase;
+    }
+    .display-mode {
+      font-size: 8px;
+      letter-spacing: 0.15em;
+      color: var(--amber-dim);
+      text-transform: uppercase;
+      font-family: 'Share Tech Mono', monospace;
+      transition: color 0.2s, text-shadow 0.2s;
+    }
+    .display-mode.active {
+      color: var(--amber);
+      text-shadow: 0 0 8px var(--amber-glow);
+    }
+
+    .display-number {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: clamp(40px, 11vw, 58px);
+      color: var(--amber);
+      text-align: right;
+      line-height: 1;
+      min-height: 58px;
+      text-shadow:
+        0 0 12px var(--amber-glow),
+        0 0 30px rgba(255,170,0,0.08);
+      letter-spacing: 0.02em;
+      overflow: hidden;
+      white-space: nowrap;
+      word-break: break-all;
+      /* Ghost digit background (like LED segments not lit) */
+      position: relative;
+    }
+
+    /* Subtle ghost "88888888" behind the numbers */
+    .display-number::before {
+      content: attr(data-ghost);
+      position: absolute;
+      right: 0;
+      top: 0;
+      color: var(--amber-dim);
+      pointer-events: none;
+      font-size: inherit;
+      line-height: inherit;
+      z-index: 0;
+    }
+    .display-number span {
+      position: relative;
+      z-index: 1;
+    }
+
+    @keyframes flash-result {
+      0%   { opacity: 0.2; transform: scale(0.97); }
+      40%  { opacity: 1;   transform: scale(1.01); }
+      100% { opacity: 1;   transform: scale(1); }
+    }
+    .display-number.flash span {
+      animation: flash-result 0.28s ease-out forwards;
+    }
+
+    /* ─── Keypad ─── */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-areas:
+        "ac   back  .     plus"
+        "n7   n8    n9    .   "
+        "n4   n5    n6    .   "
+        "n1   n2    n3    .   "
+        "n0   n0    .     eq  ";
+      gap: 9px;
+    }
+
+    .btn {
+      position: relative;
+      border: none;
+      border-radius: 11px;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 600;
+      font-size: 22px;
+      color: var(--btn-text);
+      background: var(--btn);
+      cursor: pointer;
+      aspect-ratio: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.08s, transform 0.07s, box-shadow 0.07s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      border-top: 1px solid var(--btn-hi);
+      box-shadow: 0 4px 0 var(--btn-press), 0 5px 10px rgba(0,0,0,0.5);
+      touch-action: manipulation;
+    }
+
+    .btn:hover  { background: var(--btn-hi); }
+    .btn:active, .btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--btn-press), 0 2px 4px rgba(0,0,0,0.4);
+      background: var(--btn-press);
+    }
+
+    /* Grid areas for each button */
+    [data-action="clear"] { grid-area: ac; }
+    [data-action="back"]  { grid-area: back; }
+    [data-action="plus"]  { grid-area: plus; }
+    [data-action="equals"]{ grid-area: eq; }
+    [data-digit="7"] { grid-area: n7; }
+    [data-digit="8"] { grid-area: n8; }
+    [data-digit="9"] { grid-area: n9; }
+    [data-digit="4"] { grid-area: n4; }
+    [data-digit="5"] { grid-area: n5; }
+    [data-digit="6"] { grid-area: n6; }
+    [data-digit="1"] { grid-area: n1; }
+    [data-digit="2"] { grid-area: n2; }
+    [data-digit="3"] { grid-area: n3; }
+    [data-digit="0"] { grid-area: n0; aspect-ratio: unset; justify-content: flex-start; padding-left: 20px; }
+
+    /* AC — red label */
+    [data-action="clear"] {
+      color: var(--fn-red);
+      font-size: 16px;
+      letter-spacing: 0.04em;
+    }
+
+    /* Backspace */
+    [data-action="back"] { font-size: 19px; }
+
+    /* Plus — hero operator */
+    [data-action="plus"] {
+      background: var(--plus);
+      color: #fff;
+      font-size: 28px;
+      font-weight: 700;
+      border-top-color: var(--plus-hi);
+      box-shadow: 0 4px 0 var(--plus-edge), 0 5px 10px rgba(0,0,0,0.5);
+      text-shadow: 0 0 12px rgba(255,200,100,0.4);
+    }
+    [data-action="plus"]:hover  { background: var(--plus-hi); }
+    [data-action="plus"]:active, [data-action="plus"].pressed {
+      background: #a04000;
+      box-shadow: 0 1px 0 var(--plus-edge), 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    /* Equals */
+    [data-action="equals"] {
+      background: var(--eq);
+      color: #1a0e00;
+      font-size: 26px;
+      font-weight: 700;
+      aspect-ratio: unset;
+      border-top-color: var(--eq-hi);
+      box-shadow: 0 4px 0 var(--eq-edge), 0 5px 10px rgba(0,0,0,0.5);
+    }
+    [data-action="equals"]:hover  { background: var(--eq-hi); }
+    [data-action="equals"]:active, [data-action="equals"].pressed {
+      background: #cc6600;
+      box-shadow: 0 1px 0 var(--eq-edge), 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    /* Responsive scaling for very small screens */
+    @media (max-height: 680px) {
+      .calc { padding: 12px 14px 16px; }
+      .keypad { gap: 7px; }
+      .display-number { font-size: 36px; min-height: 36px; }
+      .display-shell { padding: 10px 14px 8px; margin-bottom: 12px; }
+      .btn { font-size: 19px; }
+      [data-action="plus"]  { font-size: 24px; }
+      [data-action="equals"] { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <!-- Corner screws for that hardware feel -->
+    <div class="screw screw-tl"></div>
+    <div class="screw screw-tr"></div>
+    <div class="screw screw-bl"></div>
+    <div class="screw screw-br"></div>
+
+    <div class="brand">
+      <span class="brand-name">Plus Machine</span>
+      <span class="brand-plus">⊕</span>
+      <span class="brand-model">Mk·I</span>
+    </div>
+
+    <div class="display-shell">
+      <div class="display-meta">
+        <span class="display-label">Output</span>
+        <span class="display-mode" id="opIndicator">+</span>
+      </div>
+      <div class="display-number" id="display" data-ghost="88888888888">
+        <span id="displayText">0</span>
+      </div>
+    </div>
+
+    <div class="keypad">
+      <button class="btn" data-action="clear">AC</button>
+      <button class="btn" data-action="back">⌫</button>
+      <button class="btn" data-action="plus">+</button>
+
+      <button class="btn" data-digit="7">7</button>
+      <button class="btn" data-digit="8">8</button>
+      <button class="btn" data-digit="9">9</button>
+
+      <button class="btn" data-digit="4">4</button>
+      <button class="btn" data-digit="5">5</button>
+      <button class="btn" data-digit="6">6</button>
+
+      <button class="btn" data-digit="1">1</button>
+      <button class="btn" data-digit="2">2</button>
+      <button class="btn" data-digit="3">3</button>
+
+      <button class="btn" data-digit="0">0</button>
+
+      <button class="btn" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    const displayEl  = document.getElementById('display');
+    const displayTxt = document.getElementById('displayText');
+    const opInd      = document.getElementById('opIndicator');
+
+    let state = {
+      current:         '0',
+      stored:          null,   // accumulated sum
+      justCalculated:  false,
+    };
+
+    /* ── Render ── */
+    function render(flash = false) {
+      // Truncate display if too long
+      let text = state.current;
+      if (text.length > 11) text = parseFloat(text).toExponential(4);
+      displayTxt.textContent = text;
+
+      // Ghost background: same number of "8"s as digits shown
+      displayEl.dataset.ghost = '8'.repeat(Math.min(text.length, 11));
+
+      // Op indicator
+      if (state.stored !== null) {
+        opInd.textContent = '+';
+        opInd.classList.add('active');
+      } else {
+        opInd.textContent = '+';
+        opInd.classList.remove('active');
+      }
+
+      // Flash on result
+      if (flash) {
+        displayEl.classList.remove('flash');
+        void displayEl.offsetWidth;
+        displayEl.classList.add('flash');
+        displayEl.addEventListener('animationend', () =>
+          displayEl.classList.remove('flash'), { once: true });
+      }
+    }
+
+    /* ── Handlers ── */
+    function digit(d) {
+      if (state.justCalculated) {
+        state.current = d === '0' ? '0' : d;
+        state.justCalculated = false;
+      } else if (state.current === '0') {
+        state.current = d;
+      } else {
+        if (state.current.replace('-', '').length >= 11) return;
+        state.current += d;
+      }
+      render();
+    }
+
+    function plus() {
+      const val = parseFloat(state.current) || 0;
+      if (state.stored === null) {
+        state.stored = val;
+      } else {
+        // Chaining: evaluate pending sum first
+        state.stored = state.stored + val;
+        state.current = fmt(state.stored);
+        render();
+      }
+      state.current      = '0';
+      state.justCalculated = false;
+      render();
+    }
+
+    function equals() {
+      if (state.stored === null) return;
+      const result   = state.stored + (parseFloat(state.current) || 0);
+      state.stored   = null;
+      state.current  = fmt(result);
+      state.justCalculated = true;
+      render(true);
+    }
+
+    function clear() {
+      state = { current: '0', stored: null, justCalculated: false };
+      render();
+    }
+
+    function back() {
+      if (state.justCalculated) { clear(); return; }
+      if (state.current.length <= 1 || state.current === '-0') {
+        state.current = '0';
+      } else {
+        state.current = state.current.slice(0, -1);
+        if (state.current === '-') state.current = '0';
+      }
+      render();
+    }
+
+    function fmt(n) {
+      if (!isFinite(n)) return 'ERR';
+      // Avoid floating point noise up to 10 significant digits
+      const s = parseFloat(n.toPrecision(10)).toString();
+      return s;
+    }
+
+    /* ── Button wiring ── */
+    document.querySelectorAll('[data-digit]').forEach(btn =>
+      btn.addEventListener('click', () => { press(btn); digit(btn.dataset.digit); })
+    );
+    document.querySelectorAll('[data-action]').forEach(btn =>
+      btn.addEventListener('click', () => {
+        press(btn);
+        const a = btn.dataset.action;
+        if      (a === 'clear')  clear();
+        else if (a === 'back')   back();
+        else if (a === 'plus')   plus();
+        else if (a === 'equals') equals();
+      })
+    );
+
+    function press(el) {
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 110);
+    }
+
+    /* ── Keyboard ── */
+    document.addEventListener('keydown', e => {
+      if (e.key >= '0' && e.key <= '9')              digit(e.key);
+      else if (e.key === '+')                         plus();
+      else if (e.key === 'Enter' || e.key === '=')   equals();
+      else if (e.key === 'Backspace')                 back();
+      else if (e.key === 'Escape' || e.key.toLowerCase() === 'c') clear();
+    });
+
+    /* Initial paint */
+    render();
+  </script>
+</body>
+</html>
